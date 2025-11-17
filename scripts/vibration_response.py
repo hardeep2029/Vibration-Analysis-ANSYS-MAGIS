@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.interpolate import interp1d
+import argparse
 from tf_tools import (
     read_single_column_csv, read_two_column_csv,
     splice_spectra, asd_to_rms
@@ -12,9 +13,7 @@ from tf_tools import (
 DATA_DIR = Path("../data")
 TFS_DIR  = Path("../tfs")
 
-DO_X = False
-DO_Y = False
-DO_Z = True
+
 
 F_CUT = 100.0
 
@@ -25,6 +24,19 @@ FIG_FMT = "png"
 DPI = 300
 
 MAKE_SANITY_PATCH_PLOT = True
+
+# -------------------- Parse_Args ----------------------
+def parse_args():
+    p = argparse.ArgumentParser(
+        description="Vibration TF analysis for a chosen drive axis."
+    )
+    p.add_argument(
+        "--axis",
+        choices=["x", "y", "z", "X", "Y", "Z"],
+        required=True,
+        help="Which driver axis to analyze (x, y or z)."
+    )
+    return p.parse_args()
 
 # -------------------- Plot helpers --------------------
 def style_loglog(ax, title, ylab):
@@ -125,23 +137,38 @@ def compute_for_axis(axis: str, f_base: np.ndarray, a_base: np.ndarray):
                 r"Velocity ASD (m/s / $\sqrt{\mathrm{Hz}}$)",
                 savepath=(OUT_DIR / f"{axis}_velocity_response.{FIG_FMT}") if SAVE_PLOTS else None)
 
-    # RMS over velocity band
+    rms_x = asd_to_rms(vx_asd, f_vel)
+    rms_y = asd_to_rms(vy_asd, f_vel)
+    rms_z = asd_to_rms(vz_asd, f_vel)
+
     print(f"{axis}-axis drive RMS (full band):")
-    print(f"  v_x_rms = {asd_to_rms(vx_asd, f_vel):.6g} m/s")
-    print(f"  v_y_rms = {asd_to_rms(vy_asd, f_vel):.6g} m/s")
-    print(f"  v_z_rms = {asd_to_rms(vz_asd, f_vel):.6g} m/s")
+    print(f"  v_x_rms = {rms_x:.6g} m/s")
+    print(f"  v_y_rms = {rms_y:.6g} m/s")
+    print(f"  v_z_rms = {rms_z:.6g} m/s")
+
+    # --- save to file ---
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    with open(OUT_DIR / f"{axis}_rms_values.txt", "w") as f:
+        f.write(f"{axis}-axis drive RMS (full band):\n")
+        f.write(f"v_x_rms = {rms_x:.6g} m/s\n")
+        f.write(f"v_y_rms = {rms_y:.6g} m/s\n")
+        f.write(f"v_z_rms = {rms_z:.6g} m/s\n")
 
 # -------------------- Run --------------------
 if __name__ == "__main__":
+    args = parse_args()
+    axis = args.axis.upper() # Normalize to 'X', 'Y', 'Z'
     if MAKE_SANITY_PATCH_PLOT:
         plot_patched_seismic_drive(
             f_updown, a_updown, f_side2side, a_side2,
             savepath=(OUT_DIR / f"patched_seismic_drive.{FIG_FMT}") if SAVE_PLOTS else None
         )
     plot_tf_quicklook()
-    if DO_X:
-        compute_for_axis("X", f_side2side, a_side2)
-    if DO_Z:
+
+    if axis == "Z":
         compute_for_axis("Z", f_updown, a_updown)   # vertical drive
-    if DO_Y:
-        compute_for_axis("Y", f_side2side, a_side2)
+    elif axis in ("X", "Y"):
+        # X and Y drives use side-to-side data (per your current code)
+        compute_for_axis(axis, f_side2side, a_side2)
+    else:
+        raise ValueError(f"Unknown axis: {axis}")

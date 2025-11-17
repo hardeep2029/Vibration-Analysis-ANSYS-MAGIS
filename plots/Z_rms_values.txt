@@ -1,0 +1,4 @@
+Z-axis drive RMS (full band):
+v_x_rms = 3.53036e-05 m/s
+v_y_rms = 1.43746e-05 m/s
+v_z_rms = 0.000101923 m/s
