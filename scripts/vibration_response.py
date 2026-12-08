@@ -14,8 +14,13 @@ DATA_DIR = Path("../data")
 TFS_DIR  = Path("../tfs")
 
 
+# Data source toggle: "new" = continuous full-band HNZ/side-to-side files (DC-1000 Hz).
+#                      "legacy" = original s151 + PCB, spliced at F_CUT.
+SEISMIC_DATA_SOURCE = "new"
 
-F_CUT = 100.0
+F_CUT = 100.0      # legacy splice crossover (Hz) -- only used when SEISMIC_DATA_SOURCE == "legacy"
+F_MIN = 1e-2       # Hz -- ANSYS TF floor; new data extends to 1e-3 Hz but isn't used below this
+
 
 OUT_DIR = Path("../plots")
 SAVE_PLOTS = True
@@ -86,16 +91,39 @@ def plot_tf_quicklook():
     if SHOW_PLOTS: plt.show()
     else: plt.close(fig)
 
-# -------------------- Load & splice detector ASDs --------------------
-f_ref = read_single_column_csv(DATA_DIR / "f_151.csv")
-asd_ud = read_single_column_csv(DATA_DIR / "s151_accel_ch1.csv")
-asd_ss = read_single_column_csv(DATA_DIR / "s151_accel_ch2.csv")
+# -------------------- Load detector ASDs --------------------
+def apply_fmin(f: np.ndarray, a: np.ndarray, fmin: float = F_MIN):
+    """Drop content below fmin (ANSYS TF floor)."""
+    m = f >= fmin
+    return f[m], a[m]
 
-f_pcb = read_single_column_csv(DATA_DIR / "f_pcb.csv")
-asd_pcb = read_single_column_csv(DATA_DIR / "PCB_accel_ch1.csv")
+if SEISMIC_DATA_SOURCE == "legacy":
+    # Original two-sensor path: s151 (low-freq) spliced with PCB (high-freq) at F_CUT.
+    f_ref = read_single_column_csv(DATA_DIR / "f_151.csv")
+    asd_ud = read_single_column_csv(DATA_DIR / "s151_accel_ch1.csv")
+    asd_ss = read_single_column_csv(DATA_DIR / "s151_accel_ch2.csv")
 
-f_updown,   a_updown  = splice_spectra(f_ref, asd_ud, f_pcb, asd_pcb, F_CUT)
-f_side2side, a_side2  = splice_spectra(f_ref, asd_ss, f_pcb, asd_pcb, F_CUT)
+    f_pcb = read_single_column_csv(DATA_DIR / "f_pcb.csv")
+    asd_pcb = read_single_column_csv(DATA_DIR / "PCB_accel_ch1.csv")
+
+    f_updown,   a_updown  = splice_spectra(f_ref, asd_ud, f_pcb, asd_pcb, F_CUT)
+    f_side2side, a_side2  = splice_spectra(f_ref, asd_ss, f_pcb, asd_pcb, F_CUT)
+
+elif SEISMIC_DATA_SOURCE == "new":
+    # New single continuous-spectrum files, no splice needed (DC-1000 Hz already).
+    f_updown_raw = read_single_column_csv(DATA_DIR / "f_XX_S0001__HNZ.csv")     # vertical / up-down
+    a_updown_raw = read_single_column_csv(DATA_DIR / "XX_S0001__HNZ_asd.csv")
+
+    f_side2side_raw = read_single_column_csv(DATA_DIR / "side_to_side_freq.csv")  # horizontal
+    a_side2_raw     = read_single_column_csv(DATA_DIR / "side_to_side_asd.csv")
+
+    f_updown,   a_updown  = apply_fmin(f_updown_raw,   a_updown_raw)
+    f_side2side, a_side2  = apply_fmin(f_side2side_raw, a_side2_raw)
+
+else:
+    raise ValueError(f"Unknown SEISMIC_DATA_SOURCE: {SEISMIC_DATA_SOURCE!r}")
+
+
 
 # -------------------- Load transfer functions --------------------
 f_thx, thx = read_two_column_csv(TFS_DIR / "theta_x_tf.csv")  # |rad/(m/s^2)|

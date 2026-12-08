@@ -22,7 +22,7 @@ EXCITATION_MODE = "ACCEL"
 BASE_VALUE      = 1e-3  # m/s^2
 
 # Model units: if the Mechanical model uses mm, convert to meters here
-LENGTH_TO_M = 1e-3      # 1.0 if model is already in meters
+LENGTH_TO_M = 1.0     # 1.0 if model is already in meters
 
 # ANSYS tabular exports (as .txt or .csv)
 DEF_CENTRE_Z = DATA_DIR / "Def_CENTRE_Z.txt"
