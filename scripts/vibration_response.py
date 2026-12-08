@@ -28,6 +28,11 @@ SHOW_PLOTS = False
 FIG_FMT = "png"
 DPI = 300
 
+# Adding the capability to save the ASD data
+ASD_OUT_DIR = Path("../asd")
+SAVE_ASDS = True
+
+# Make a quick plot to check patched data
 MAKE_SANITY_PATCH_PLOT = True
 
 # -------------------- Parse_Args ----------------------
@@ -91,6 +96,25 @@ def plot_tf_quicklook():
     if SHOW_PLOTS: plt.show()
     else: plt.close(fig)
 
+# -------------------- ASD saving helper --------------------
+def save_asd_csv(f, curves, savepath: Path):
+    """Save frequency and ASD curves to a multi-column CSV file."""
+    savepath.parent.mkdir(parents=True, exist_ok=True)
+
+    data = np.column_stack([f, *curves.values()])
+    header = ",".join(["frequency_Hz", *curves.keys()])
+
+    np.savetxt(
+        savepath,
+        data,
+        delimiter=",",
+        header=header,
+        comments="",
+        fmt="%.16e"
+    )
+
+    print(f"Saved ASD data to {savepath}")
+
 # -------------------- Load detector ASDs --------------------
 def apply_fmin(f: np.ndarray, a: np.ndarray, fmin: float = F_MIN):
     """Drop content below fmin (ANSYS TF floor)."""
@@ -147,6 +171,18 @@ def compute_for_axis(axis: str, f_base: np.ndarray, a_base: np.ndarray):
     f_ang, a_ang = f_base[m_ang], a_base[m_ang]
     ang_x = a_ang * I_thx(f_ang)
     ang_y = a_ang * I_thy(f_ang)
+
+    # NEW: Save angular response ASDs
+    if SAVE_ASDS:
+        save_asd_csv(
+            f_ang,
+            {
+                "theta_x_asd_rad_per_sqrtHz": ang_x,
+                "theta_y_asd_rad_per_sqrtHz": ang_y
+            },
+            ASD_OUT_DIR / f"{axis}_angular_response.csv"
+        )
+
     plot_series(f_ang, {r"$\theta_x$": ang_x, r"$\theta_y$": ang_y},
                 f"Angular Response ASD (Drive {axis})",
                 r"Angle ASD (rad / $\sqrt{\mathrm{Hz}}$)",
@@ -160,6 +196,19 @@ def compute_for_axis(axis: str, f_base: np.ndarray, a_base: np.ndarray):
     vx_asd = a_vel * I_vx(f_vel)
     vy_asd = a_vel * I_vy(f_vel)
     vz_asd = a_vel * I_vz(f_vel)
+
+    # NEW: Save velocity response ASDs
+    if SAVE_ASDS:
+        save_asd_csv(
+            f_vel,
+            {
+                "vx_asd_m_per_s_per_sqrtHz": vx_asd,
+                "vy_asd_m_per_s_per_sqrtHz": vy_asd,
+                "vz_asd_m_per_s_per_sqrtHz": vz_asd
+            },
+            ASD_OUT_DIR / f"{axis}_velocity_response.csv"
+        )
+
     plot_series(f_vel, {r"$v_x$": vx_asd, r"$v_y$": vy_asd, r"$v_z$": vz_asd},
                 f"Velocity Response ASD (Drive {axis})",
                 r"Velocity ASD (m/s / $\sqrt{\mathrm{Hz}}$)",

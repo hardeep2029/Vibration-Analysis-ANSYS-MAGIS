@@ -10,6 +10,20 @@ PYTHON="python3"
 BUILD_TF="build_tfs.py"
 ANALYSIS="vibration_response.py"
 
+# -------------------- Logging setup --------------------
+LOG_DIR="../logs"
+mkdir -p "$LOG_DIR"
+
+LOG_FILE="$LOG_DIR/vibration_analysis.log"
+
+# Send stdout and stderr to both terminal and log file
+exec > >(tee "$LOG_FILE") 2>&1
+
+# Prevent Python output buffering
+export PYTHONUNBUFFERED=1
+
+START_TIME=$(date +%s)
+
 # Axis loop
 for axis in x y z; do
     echo
